@@ -110,6 +110,15 @@ def create_app(docs_dir):
                         s["title_hu"] = hu["simanim"][key]
         return toc
 
+    def toc_siman_titles(toc):
+        return {
+            f"{vol}-{s['n']}": s["title_hu"]
+            for vol, volume in (toc or {}).get("volumes", {}).items()
+            for group in volume["groups"]
+            for s in group["simanim"]
+            if not s.get("part") and s.get("title_hu")
+        }
+
     @app.get("/")
     def index():
         entries = []
@@ -223,7 +232,8 @@ def create_app(docs_dir):
         doc = load(doc_id)
         if seif_id is not None and not any(s["id"] == seif_id for s in doc["seifim"]):
             abort(404)
-        return no_cache(app.response_class(render.doc_html(doc_id, doc, auth.can_edit())))
+        toc_title = toc_siman_titles(load_toc()).get(doc_id, "")
+        return no_cache(app.response_class(render.doc_html(doc_id, doc, auth.can_edit(), toc_title)))
 
     @app.get("/api/docs/<doc_id>")
     def get_doc(doc_id):
@@ -238,6 +248,7 @@ def create_app(docs_dir):
             ).fetchall()
         result = []
         docs = {}
+        titles = toc_siman_titles(load_toc()) if rows else {}
         for doc_id, seif_id in rows:
             p = path(doc_id)
             if doc_id not in docs:
@@ -246,7 +257,7 @@ def create_app(docs_dir):
             seif = next((s for s in doc["seifim"] if s["id"] == seif_id), None) if doc else None
             result.append({
                 "docId": doc_id, "seifId": seif_id,
-                "docTitle": plain(doc.get("title", {}).get("hu", "") if doc else ""),
+                "docTitle": titles.get(doc_id) or plain(doc.get("title", {}).get("hu", "") if doc else ""),
                 "seifTitle": plain(seif["hungarian"]["title"]) if seif else "",
                 "letter": seif.get("letter", "") if seif else "",
                 "docAvailable": doc is not None,

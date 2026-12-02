@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const script = fs.readFileSync("static/editing-marks.js", "utf8");
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function harness({ online = false, values = new Map(), user = "alice", fetch } = {}) {
+function harness({ online = false, values = new Map(), user = "alice", fetch, tocTitle = "" } = {}) {
   const handlers = {};
   const status = { textContent: "" };
   const sections = [1, 2].map(n => ({
@@ -32,7 +32,7 @@ function harness({ online = false, values = new Map(), user = "alice", fetch } =
   const document = {
     body: { hasAttribute: () => false },
     getElementById: id => ({
-      doc: { dataset: { doc: "oc-1" } }, "marks-status": status,
+      doc: { dataset: { doc: "oc-1", tocTitle } }, "marks-status": status,
       "siman-title": { textContent: "Szimán" },
     })[id] || null,
     querySelectorAll: () => buttons,
@@ -53,6 +53,19 @@ function harness({ online = false, values = new Map(), user = "alice", fetch } =
   });
   return { buttons, status, navigator, values, handlers, retry: () => interval() };
 }
+
+test("offline marks retain the table-of-contents title", async () => {
+  const key = "editing-marks:https%3A%2F%2Fissuer.example:alice";
+  const values = new Map([[key, JSON.stringify({
+    items: { "oc-1:2": { docId: "oc-1", seifId: 2, docTitle: "Régi cím" } }, pending: {},
+  })]]);
+  const app = harness({ tocTitle: "Tartalomjegyzék címe", values });
+  await tick();
+  app.buttons[0].click();
+  const saved = JSON.parse(values.get(key));
+  assert.equal(saved.items["oc-1:1"].docTitle, "Tartalomjegyzék címe");
+  assert.equal(saved.items["oc-1:2"].docTitle, "Tartalomjegyzék címe");
+});
 
 test("offline marks persist separately and synchronize when online", async () => {
   const server = new Set(), calls = [];

@@ -63,7 +63,7 @@ def toc_label(s):
     return t or '<span class="empty">–</span>'
 
 
-def doc_html(doc_id, doc, editable=True):
+def doc_html(doc_id, doc, editable=True, toc_title=""):
     toc = "".join(
         f'<a href="#s{s["id"]}" data-target="s{s["id"]}"><span class="tl" dir="rtl">{esc(s["letter"])}</span>'
         f'<span class="tt">{toc_label(s)}</span></a>'
@@ -90,7 +90,7 @@ def doc_html(doc_id, doc, editable=True):
     short = f'{doc.get("siman_he", "")} · {doc["siman"]}'
     ro = "" if editable else " data-readonly"
     siman_title = markup.to_html(t.get("hu") or t.get("he", ""))
-    return page(f'<main id="doc" data-doc="{esc(doc_id)}"{ro}>{head}{body}</main>', toc, short, esc(doc_id), editable,
+    return page(f'<main id="doc" data-doc="{esc(doc_id)}" data-toc-title="{esc(toc_title)}"{ro}>{head}{body}</main>', toc, short, esc(doc_id), editable,
                 int(doc["siman"]), siman_title)
 
 

@@ -156,6 +156,14 @@
   function change(item, selected) {
     try {
       const state = read(), key = keyOf(item.docId, item.seifId);
+      if (main?.dataset.tocTitle) {
+        for (const existing of Object.values(state.items)) {
+          if (existing.docId === item.docId) existing.docTitle = main.dataset.tocTitle;
+        }
+        for (const operation of Object.values(state.pending)) {
+          if (operation.item.docId === item.docId) operation.item.docTitle = main.dataset.tocTitle;
+        }
+      }
       if (selected) state.items[key] = item;
       else delete state.items[key];
       state.pending[key] = { item, selected, version: `${Date.now()}-${Math.random()}` };
@@ -241,13 +249,17 @@
     }
     buttons.forEach(button => button.addEventListener("click", () => {
       const sec = button.closest(".seif");
-      const item = {
-        docId: main.dataset.doc, seifId: Number(button.dataset.editMark),
-        docTitle: document.querySelector('[data-meta="title.hu"]')?.textContent.trim() || "",
-        seifTitle: sec.querySelector(".hu .t").textContent.trim(),
-        letter: sec.querySelector(".num").textContent.trim(), available: true
-      };
-      try { change(item, !read().items[keyOf(item.docId, item.seifId)]); }
+      try {
+        const state = read();
+        const cachedTitle = Object.values(state.items).find(item => item.docId === main.dataset.doc && item.docTitle)?.docTitle;
+        const item = {
+          docId: main.dataset.doc, seifId: Number(button.dataset.editMark),
+          docTitle: main.dataset.tocTitle || cachedTitle || document.querySelector('[data-meta="title.hu"]')?.textContent.trim() || "",
+          seifTitle: sec.querySelector(".hu .t").textContent.trim(),
+          letter: sec.querySelector(".num").textContent.trim(), available: true
+        };
+        change(item, !state.items[keyOf(item.docId, item.seifId)]);
+      }
       catch (e) { showError("A jelölések helyi adatai nem olvashatók."); console.error(e); }
     }));
     window.addEventListener("online", sync);

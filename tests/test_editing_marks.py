@@ -24,6 +24,9 @@ class EditingMarksTests(unittest.TestCase):
             ],
         }
         self.doc_path.write_text(json.dumps(self.doc), encoding="utf8")
+        self.root = patch.object(server, "ROOT", Path(self.directory.name))
+        self.root.start()
+        self.addCleanup(self.root.stop)
         self.env = patch.dict(os.environ, {"OIDC_ISSUER": "https://issuer.example"})
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -83,6 +86,29 @@ class EditingMarksTests(unittest.TestCase):
         mark = self.client.get("/api/editing-marks", headers=headers).json[0]
         self.assertFalse(mark["docAvailable"])
         self.assertFalse(mark["available"])
+
+    def test_siman_title_comes_from_home_toc_and_is_available_offline(self):
+        data = Path(self.directory.name, "data")
+        data.mkdir()
+        toc = {"volumes": {"oc": {"groups": [{
+            "title_he": "כותרת", "simanim": [
+                {"n": 1, "title_he": "א"},
+                {"n": 1, "part": "א", "title_he": "ב"},
+            ],
+        }]}}}
+        (data / "toc.he.json").write_text(json.dumps(toc), encoding="utf8")
+        (data / "toc.hu.json").write_text(json.dumps({
+            "simanim": {"oc-1": 'Tartalomjegyzék "címe"', "oc-1-א": "Másik rész"},
+        }), encoding="utf8")
+        headers = self.headers("alice")
+        self.client.put("/api/editing-marks/oc-1/1", headers=headers)
+        mark = self.client.get("/api/editing-marks", headers=headers).json[0]
+        self.assertEqual(mark["docTitle"], 'Tartalomjegyzék "címe"')
+        html = self.client.get("/d/oc-1", headers=headers).get_data(as_text=True)
+        self.assertIn('data-toc-title="Tartalomjegyzék &quot;címe&quot;"', html)
+        self.doc_path.unlink()
+        self.assertEqual(self.client.get("/api/editing-marks", headers=headers).json[0]["docTitle"],
+                         'Tartalomjegyzék "címe"')
 
     def test_no_anonymous_marks_when_auth_disabled(self):
         with patch.dict(os.environ, {"OIDC_ISSUER": ""}):
