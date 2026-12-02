@@ -36,6 +36,7 @@ function harness({ online = false, values = new Map(), user = "alice", fetch } =
       "siman-title": { textContent: "Szimán" },
     })[id] || null,
     querySelectorAll: () => buttons,
+    querySelector: () => ({ textContent: "Szimán" }),
   };
   const window = {
     MACHON_CONFIG: { enabled: true, oidcIssuer: "https://issuer.example" },
@@ -126,4 +127,71 @@ test("failed sync retains the mark and reports the error", async () => {
   const saved = JSON.parse([...app.values.values()][0]);
   assert.equal(Object.keys(saved.pending).length, 1);
   assert.equal(app.buttons[0].attrs["aria-pressed"], "true");
+});
+
+test("map groups tiles by volume and siman, shows titles, and removes marks", async () => {
+  class Element {
+    constructor(tag) {
+      this.tag = tag;
+      this.children = [];
+      this.attrs = {};
+      this.listeners = {};
+      this.style = {};
+    }
+    append(...children) { this.children.push(...children); }
+    replaceChildren(...children) { this.children = children; }
+    setAttribute(name, value) { this.attrs[name] = value; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    getBoundingClientRect() { return { left: 100, top: 100, bottom: 140, width: 40, height: 40 }; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+  }
+  const open = new Element("button"), dialog = new Element("dialog"), list = new Element("div");
+  const status = new Element("p"), close = new Element("button");
+  const marks = [
+    { docId: "oc-1", seifId: 2, letter: "ב", docTitle: "Szimán címe", seifTitle: "Második cím" },
+    { docId: "oc-1", seifId: 1, letter: "א", docTitle: "Szimán címe", seifTitle: "Első cím" },
+    { docId: "oc-2", seifId: 1, docTitle: "Másik szimán", seifTitle: "Cím" },
+    { docId: "yd-3", seifId: 1, docAvailable: false, available: false },
+  ];
+  const values = new Map([["editing-marks:https%3A%2F%2Fissuer.example:alice", JSON.stringify({
+    items: Object.fromEntries(marks.map(item => [`${item.docId}:${item.seifId}`, item])), pending: {},
+  })]]);
+  const document = {
+    body: { hasAttribute: () => false },
+    getElementById: id => ({
+      "marks-open": open, "marks-dialog": dialog, "marks-list": list,
+      "marks-status": status, "marks-close": close,
+    })[id] || null,
+    querySelectorAll: () => [],
+    createElement: tag => new Element(tag),
+  };
+  const window = {
+    MACHON_CONFIG: { enabled: true, oidcIssuer: "https://issuer.example" },
+    innerWidth: 375, innerHeight: 667, addEventListener() {},
+  };
+  vm.runInNewContext(script, {
+    window, document, navigator: { onLine: false },
+    localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
+    MachonAuth: { ready: Promise.resolve(), isAuthenticated: () => true, getAccessUserId: () => "alice" },
+    setInterval() {}, console,
+  });
+  await tick();
+  const [oc, yd] = list.children;
+  assert.equal(oc.children[0].textContent, "Orách Cháim");
+  const [first, second] = oc.children[1].children;
+  assert.equal(first.children[0].href, "/d/oc-1");
+  assert.equal(first.children[1].children[0].href, "/d/oc-1/1");
+  assert.equal(first.children[2].children[0].href, "/d/oc-1/2");
+  assert.equal(second.children[0].href, "/d/oc-2");
+  assert.equal(yd.children[1].children[0].children[0].attrs["aria-disabled"], "true");
+  first.children[0].listeners.mouseenter();
+  const tooltip = dialog.children[0];
+  assert.equal(tooltip.textContent, "Szimán címe");
+  assert.equal(tooltip.hidden, false);
+  first.children[1].children[0].listeners.focus();
+  assert.equal(tooltip.textContent, "Első cím");
+  first.children[1].children[1].listeners.click();
+  assert.equal(list.children[0].children[1].children[0].children.length, 2);
+  assert.equal(tooltip.hidden, true);
 });

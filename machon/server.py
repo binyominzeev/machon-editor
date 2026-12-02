@@ -246,9 +246,10 @@ def create_app(docs_dir):
             seif = next((s for s in doc["seifim"] if s["id"] == seif_id), None) if doc else None
             result.append({
                 "docId": doc_id, "seifId": seif_id,
-                "docTitle": plain((doc.get("title", {}).get("hu") or doc.get("title", {}).get("he", "")) if doc else ""),
+                "docTitle": plain(doc.get("title", {}).get("hu", "") if doc else ""),
                 "seifTitle": plain(seif["hungarian"]["title"]) if seif else "",
                 "letter": seif.get("letter", "") if seif else "",
+                "docAvailable": doc is not None,
                 "available": seif is not None,
             })
         response = jsonify(result)

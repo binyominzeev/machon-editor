@@ -10,6 +10,50 @@
   const buttons = [...document.querySelectorAll("[data-edit-mark]")];
   const volumes = { oc: "Orách Cháim", yd: "Jore Deá", eh: "Even Háezer", cm: "Chosen Mispát" };
   let storageKey, syncing = false, resyncRequested = false, loaded = false, error = "";
+  let tooltip, tooltipTarget;
+
+  if (dialog) {
+    tooltip = document.createElement("div");
+    tooltip.id = "marks-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    tooltip.hidden = true;
+    dialog.append(tooltip);
+  }
+
+  function hideTooltip() {
+    if (!tooltip) return;
+    tooltip.hidden = true;
+    tooltipTarget = null;
+  }
+
+  function showTooltip(target, title) {
+    if (!title) return;
+    tooltipTarget = target;
+    tooltip.textContent = title;
+    tooltip.hidden = false;
+    const rect = target.getBoundingClientRect();
+    const tip = tooltip.getBoundingClientRect();
+    const margin = 8;
+    const left = Math.max(margin, Math.min(rect.left + rect.width / 2 - tip.width / 2, window.innerWidth - tip.width - margin));
+    const top = rect.top >= tip.height + margin * 2 ? rect.top - tip.height - margin : rect.bottom + margin;
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${Math.max(margin, Math.min(top, window.innerHeight - tip.height - margin))}px`;
+  }
+
+  function attachTooltip(target, title) {
+    if (!title) return;
+    target.setAttribute("aria-describedby", "marks-tooltip");
+    target.addEventListener("mouseenter", () => showTooltip(target, title));
+    target.addEventListener("mouseleave", () => { if (tooltipTarget === target && document.activeElement !== target) hideTooltip(); });
+    target.addEventListener("focus", () => showTooltip(target, title));
+    target.addEventListener("blur", hideTooltip);
+  }
+
+  if (dialog) {
+    dialog.addEventListener("scroll", hideTooltip);
+    dialog.addEventListener("close", hideTooltip);
+    window.addEventListener("resize", hideTooltip);
+  }
 
   function read() {
     const raw = localStorage.getItem(storageKey);
@@ -38,6 +82,7 @@
       button.setAttribute("aria-label", label);
     });
     if (!list) return;
+    hideTooltip();
     list.replaceChildren();
     const items = Object.values(state.items).sort((a, b) => {
       const [av, an] = a.docId.split("-"), [bv, bn] = b.docId.split("-");
@@ -53,30 +98,50 @@
       list.append(empty);
       return;
     }
-    let lastDoc = "";
-    let group;
+    let lastDoc = "", lastVol = "";
+    let group, tiles;
     for (const item of items) {
+      const [vol, number] = item.docId.split("-");
+      if (vol !== lastVol) {
+        lastVol = vol;
+        const volume = document.createElement("section");
+        volume.className = "marks-volume";
+        const heading = document.createElement("h3");
+        heading.textContent = volumes[vol] || vol;
+        tiles = document.createElement("div");
+        tiles.className = "marks-tiles";
+        volume.append(heading, tiles);
+        list.append(volume);
+      }
       if (item.docId !== lastDoc) {
         lastDoc = item.docId;
-        const [vol, number] = item.docId.split("-");
-        group = document.createElement("section");
+        group = document.createElement("div");
         group.className = "marks-group";
-        const heading = document.createElement("h3");
-        heading.textContent = `${volumes[vol] || vol} · ${number}. szimán${item.docTitle ? ` — ${item.docTitle}` : ""}`;
-        group.append(heading);
-        list.append(group);
+        const siman = document.createElement(item.docAvailable === false ? "button" : "a");
+        siman.className = "marks-siman";
+        if (item.docAvailable === false) { siman.type = "button"; siman.setAttribute("aria-disabled", "true"); }
+        else siman.href = `/d/${encodeURIComponent(item.docId)}`;
+        siman.textContent = number;
+        siman.setAttribute("aria-label", `${volumes[vol] || vol} · ${number}. szimán${item.docTitle ? ` — ${item.docTitle}` : ""}${item.docAvailable === false ? " (nem elérhető)" : ""}`);
+        attachTooltip(siman, item.docTitle);
+        group.append(siman);
+        tiles.append(group);
       }
       const row = document.createElement("div");
-      row.className = "marks-row";
+      row.className = "marks-seif-wrap";
       const label = `${item.letter ? `${item.letter} · ` : ""}${item.seifId}. széif${item.seifTitle ? ` — ${item.seifTitle}` : ""}`;
-      const target = document.createElement(item.available === false ? "span" : "a");
-      target.textContent = item.available === false ? `${label} (nem elérhető)` : label;
+      const target = document.createElement(item.available === false ? "button" : "a");
+      target.className = "marks-seif";
+      target.textContent = item.letter || item.seifId;
+      target.setAttribute("aria-label", `${number}. szimán · ${label}${item.available === false ? " (nem elérhető)" : ""}`);
+      if (item.available === false) { target.type = "button"; target.setAttribute("aria-disabled", "true"); }
       if (item.available !== false) target.href = `/d/${encodeURIComponent(item.docId)}/${item.seifId}`;
+      attachTooltip(target, item.seifTitle);
       const remove = document.createElement("button");
+      remove.className = "marks-remove";
       remove.type = "button";
       remove.textContent = "×";
-      remove.title = `${label} jelölésének eltávolítása`;
-      remove.setAttribute("aria-label", remove.title);
+      remove.setAttribute("aria-label", `${number}. szimán · ${label} jelölésének eltávolítása`);
       remove.addEventListener("click", () => change(item, false));
       row.append(target, remove);
       group.append(row);
@@ -178,7 +243,7 @@
       const sec = button.closest(".seif");
       const item = {
         docId: main.dataset.doc, seifId: Number(button.dataset.editMark),
-        docTitle: document.getElementById("siman-title")?.textContent.trim() || "",
+        docTitle: document.querySelector('[data-meta="title.hu"]')?.textContent.trim() || "",
         seifTitle: sec.querySelector(".hu .t").textContent.trim(),
         letter: sec.querySelector(".num").textContent.trim(), available: true
       };

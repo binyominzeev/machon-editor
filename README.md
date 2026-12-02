@@ -161,7 +161,8 @@ A könyvjelző böngészőnként és felhasználónként, helyben tárolódik, �
 Bejelentkezett szerkesztőként a széifek melletti ✓ gombbal külön megjelölheted az átnézett,
 szerkesztett széifeket; egy szimánban több is jelölhető. A gomb ismételt megnyomása eltávolítja
 a jelölést. A főoldali „Szerkesztési térkép” kötet és szimán szerint listázza őket, és közvetlenül
-a széifhez vezet. A jelölés kézi: nem automatikus szerkesztési napló, és nem azonos a könyvjelzővel.
+a széifhez vezet. A szimánok és széifek csempéinél az egér vagy a billentyűzetes fókusz mutatja
+a magyar címet. A jelölés kézi: nem automatikus szerkesztési napló, és nem azonos a könyvjelzővel.
 
 A jelölések a bejelentkezett felhasználóhoz kötve a szerveren, a dokumentumkönyvtárban lévő
 `.editing-marks.sqlite3` adatbázisban tárolódnak, így más eszközön is láthatók. Biztonsági mentéskor

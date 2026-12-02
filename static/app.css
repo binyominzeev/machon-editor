@@ -115,13 +115,23 @@ body.is-editing #help{display:block}
 .marks-header{display:flex;justify-content:space-between;align-items:start;gap:1rem}
 #marks-dialog .marks-header h2{margin:0;color:var(--accent);font:600 21px/1.3 system-ui;text-transform:none;letter-spacing:normal}
 .marks-header p{margin:.25rem 0;color:#6b665f}
-.marks-header button,.marks-row button{border:0;background:transparent;color:var(--accent);font:24px/1 system-ui;cursor:pointer;padding:.25rem .5rem}
-.marks-group{margin-top:1rem;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.marks-group h3{margin:0;padding:.6rem .8rem;background:#f4f1ea;color:var(--accent);font:600 15px/1.4 system-ui}
-.marks-row{display:flex;align-items:center;gap:.5rem;border-top:1px solid var(--line)}
-.marks-row a,.marks-row span{flex:1;min-width:0;padding:.6rem .8rem;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
-.marks-row a:hover,.marks-row a:focus-visible{background:var(--hl)}
-.marks-row span,.marks-empty{color:#6b665f}
+.marks-header button{border:0;background:transparent;color:var(--accent);font:24px/1 system-ui;cursor:pointer;padding:.25rem .5rem}
+.marks-volume{margin-top:1.2rem}
+.marks-volume h3{margin:0 0 .6rem;color:#7a756c;font:600 12px/1.3 system-ui;text-transform:uppercase;letter-spacing:.08em}
+.marks-tiles{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.65rem}
+.marks-group{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;padding:.35rem;border:1px solid var(--line);border-radius:10px;background:#f6f3eb}
+.marks-siman,.marks-seif{display:grid;place-items:center;flex:none;text-decoration:none;cursor:pointer}
+.marks-siman{min-width:52px;height:52px;padding:0 .55rem;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:white;font:700 18px system-ui}
+.marks-seif-wrap{position:relative;padding:.2rem}
+.marks-seif{width:42px;height:42px;border:1px solid #d5c9ae;border-radius:7px;background:var(--paper);color:var(--accent);font:600 18px "David CLM",serif}
+.marks-siman:hover,.marks-siman:focus-visible{background:#405677}
+.marks-seif:hover,.marks-seif:focus-visible{border-color:var(--accent);background:var(--hl)}
+.marks-siman[aria-disabled],.marks-seif[aria-disabled]{opacity:.5;cursor:default}
+.marks-remove{position:absolute;top:-.15rem;right:-.15rem;display:grid;place-items:center;width:18px;height:18px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:#675d50;font:14px/1 system-ui;cursor:pointer}
+.marks-remove:hover,.marks-remove:focus-visible{border-color:#9b2c2c;color:#9b2c2c}
+.marks-empty{color:#6b665f}
+#marks-tooltip{position:fixed;z-index:2;max-width:min(300px,calc(100vw - 16px));padding:.55rem .75rem;border:1px solid #53627a;border-radius:8px;background:#2b3a55;color:#fff;box-shadow:0 5px 16px #0003;font:500 14px/1.4 system-ui;text-align:center;overflow-wrap:anywhere;pointer-events:none}
+#marks-tooltip[hidden]{display:none}
 #marks-status:not(:empty){font:13px/1.4 system-ui;color:#8a4c13}
 .marks-editor-status:not(:empty){margin-bottom:.4rem}
 .recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.5rem}

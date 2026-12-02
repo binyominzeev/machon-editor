@@ -71,6 +71,19 @@ class EditingMarksTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/editing-marks/oc-1/1", headers=headers).status_code, 200)
         self.assertEqual(self.client.get("/api/editing-marks", headers=headers).json, [])
 
+    def test_title_is_hungarian_and_missing_document_is_not_linkable(self):
+        headers = self.headers("alice")
+        self.doc["title"] = {"hu": "", "he": "כותרת"}
+        self.doc_path.write_text(json.dumps(self.doc), encoding="utf8")
+        self.client.put("/api/editing-marks/oc-1/1", headers=headers)
+        mark = self.client.get("/api/editing-marks", headers=headers).json[0]
+        self.assertEqual(mark["docTitle"], "")
+        self.assertTrue(mark["docAvailable"])
+        self.doc_path.unlink()
+        mark = self.client.get("/api/editing-marks", headers=headers).json[0]
+        self.assertFalse(mark["docAvailable"])
+        self.assertFalse(mark["available"])
+
     def test_no_anonymous_marks_when_auth_disabled(self):
         with patch.dict(os.environ, {"OIDC_ISSUER": ""}):
             self.assertEqual(self.client.get("/api/editing-marks").status_code, 401)
