@@ -1,5 +1,5 @@
-const CACHE = "machon-v13";
-const PRECACHE = ["/static/app.css", "/static/app.js", "/static/auth.js", "/static/icon-192.png", "/static/icon-512.png",
+const CACHE = "machon-v14";
+const PRECACHE = ["/static/app.css", "/static/app.js", "/static/auth.js", "/static/editing-marks.js", "/static/icon-192.png", "/static/icon-512.png",
   ...["DavidCLM-Medium", "DavidCLM-Bold", "LiberationSerif-Regular", "LiberationSerif-Bold", "LiberationSerif-Italic", "LiberationSerif-BoldItalic"].map((f) => `/static/fonts/${f}.woff2`)];
 
 self.addEventListener("install", (e) => {
@@ -14,9 +14,10 @@ self.addEventListener("message", (e) => {
   const data = e.data;
   if (data?.type !== "CACHE_PAGE" || typeof data.url !== "string" || typeof data.html !== "string") return;
   const url = new URL(data.url);
-  if (url.origin !== self.location.origin || !/^\/d\/[A-Za-z0-9_-]+$/.test(url.pathname)) return;
+  const match = url.pathname.match(/^\/d\/([A-Za-z0-9_-]+)(?:\/\d+)?$/);
+  if (url.origin !== self.location.origin || !match) return;
   e.waitUntil(caches.open(CACHE).then((c) => c.put(
-    url.href,
+    `${url.origin}/d/${match[1]}`,
     new Response(data.html, { headers: { "Content-Type": "text/html; charset=utf-8" } })
   )));
 });
@@ -28,6 +29,12 @@ self.addEventListener("fetch", (e) => {
     fetch(r).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(r, copy)); }
       return res;
-    }).catch(() => caches.match(r))
+    }).catch(async () => {
+      const cached = await caches.match(r);
+      if (cached) return cached;
+      const url = new URL(r.url);
+      const match = url.origin === self.location.origin && url.pathname.match(/^\/d\/([A-Za-z0-9_-]+)\/\d+$/);
+      if (match) return caches.match(`${url.origin}/d/${match[1]}`);
+    })
   );
 });

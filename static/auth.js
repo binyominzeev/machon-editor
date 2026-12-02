@@ -316,7 +316,8 @@
     ready,
     isAuthenticated: () => Boolean(accessToken),
     getUserName: () => userName,
-    getUserId: () => userId || 'anonymous'
+    getUserId: () => userId || 'anonymous',
+    getAccessUserId: () => decodeJwtPayload(accessToken).sub || ''
   };
 
   document.addEventListener('DOMContentLoaded', updateControls);

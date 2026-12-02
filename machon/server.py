@@ -7,10 +7,12 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, redirect, request, send_from_directory
+from flask import Flask, abort, g, jsonify, redirect, request, send_from_directory
 
 from . import ai, auth, markup, render
 
@@ -36,6 +38,22 @@ def create_app(docs_dir):
         if not p.exists():
             abort(404)
         return json.loads(p.read_text("utf8"))
+
+    def marks_db():
+        db = sqlite3.connect(docs_dir / ".editing-marks.sqlite3", timeout=10)
+        db.execute("""CREATE TABLE IF NOT EXISTS marks (
+            issuer TEXT NOT NULL, user_id TEXT NOT NULL, doc_id TEXT NOT NULL,
+            seif_id INTEGER NOT NULL, PRIMARY KEY (issuer, user_id, doc_id, seif_id)
+        )""")
+        return db
+
+    def mark_user():
+        if not auth.enabled() or not g.user:
+            abort(401)
+        return g.user["iss"], g.user["sub"]
+
+    def plain(text):
+        return "".join(run[0] for run in markup.parse(text or ""))
 
     def save(doc_id, doc):
         p = path(doc_id)
@@ -210,6 +228,50 @@ def create_app(docs_dir):
     @app.get("/api/docs/<doc_id>")
     def get_doc(doc_id):
         return jsonify(load(doc_id))
+
+    @app.get("/api/editing-marks")
+    def get_editing_marks():
+        owner = mark_user()
+        with closing(marks_db()) as db:
+            rows = db.execute(
+                "SELECT doc_id, seif_id FROM marks WHERE issuer = ? AND user_id = ?", owner
+            ).fetchall()
+        result = []
+        docs = {}
+        for doc_id, seif_id in rows:
+            p = path(doc_id)
+            if doc_id not in docs:
+                docs[doc_id] = json.loads(p.read_text("utf8")) if p.exists() else None
+            doc = docs[doc_id]
+            seif = next((s for s in doc["seifim"] if s["id"] == seif_id), None) if doc else None
+            result.append({
+                "docId": doc_id, "seifId": seif_id,
+                "docTitle": plain((doc.get("title", {}).get("hu") or doc.get("title", {}).get("he", "")) if doc else ""),
+                "seifTitle": plain(seif["hungarian"]["title"]) if seif else "",
+                "letter": seif.get("letter", "") if seif else "",
+                "available": seif is not None,
+            })
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.route("/api/editing-marks/<doc_id>/<int:seif_id>", methods=["PUT", "DELETE"])
+    def change_editing_mark(doc_id, seif_id):
+        owner = mark_user()
+        parse_id(doc_id)
+        if seif_id < 1:
+            abort(404)
+        if request.method == "PUT":
+            doc = load(doc_id)
+            if not any(s["id"] == seif_id for s in doc["seifim"]):
+                abort(404)
+        with closing(marks_db()) as db, db:
+            if request.method == "PUT":
+                db.execute("INSERT OR IGNORE INTO marks VALUES (?, ?, ?, ?)", (*owner, doc_id, seif_id))
+            else:
+                db.execute("DELETE FROM marks WHERE issuer = ? AND user_id = ? AND doc_id = ? AND seif_id = ?",
+                           (*owner, doc_id, seif_id))
+        return jsonify(ok=True)
 
     @app.put("/api/docs/<doc_id>/seif/<int:n>")
     def put_seif(doc_id, n):

@@ -4,3 +4,4 @@ __pycache__/
 *.py[cod]
 *$py.class
 data/.toc-cache/
+docs/.editing-marks.sqlite3*

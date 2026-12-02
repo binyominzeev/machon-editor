@@ -46,7 +46,9 @@ def seif_html(s, editable=True):
         f'<button class="bookmark" type="button" data-bookmark="{s["id"]}" aria-label="Könyvjelző beállítása"'
         f' aria-pressed="false" title="Könyvjelző beállítása">'
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12v17l-6-4-6 4z"/></svg></button>'
-        f'<div class="numwrap"><div class="num" dir="rtl">{esc(s["letter"])}</div>'
+        + (f'<button class="edit-mark" type="button" data-edit-mark="{s["id"]}" aria-pressed="false" hidden '
+           'title="Megjelölés szerkesztettként" aria-label="Megjelölés szerkesztettként">✓</button>' if editable else "")
+        + f'<div class="numwrap"><div class="num" dir="rtl">{esc(s["letter"])}</div>'
         + (f'<button class="regen" data-regen="{s["id"]}" title="Széif újragenerálása AI-val" aria-label="Újragenerálás">↻ Újragenerálás</button>' if editable else "")
         + f'</div>'
         f'<div class="col hu" data-field="hu" lang="hu">'
@@ -76,7 +78,8 @@ def doc_html(doc_id, doc, editable=True):
         f'<header class="dochead">'
         f'<div class="meta"><span>{esc(gate)} · {int(doc["siman"])}. szimán</span>'
         f'{regen_all}</div>'
-        f'<div class="hdr">'
+        + ('<div id="marks-status" class="marks-editor-status" role="status" aria-live="polite"></div>' if editable else "")
+        + f'<div class="hdr">'
         f'<div class="hu"><div class="mf" data-meta="title.hu" {ce} spellcheck="false">{markup.to_html(t.get("hu", ""))}</div>'
         f'<div class="mf sub" data-meta="description.hu" {ce}>{markup.to_html(d.get("hu", ""))}</div></div>'
         f'<div class="he" dir="rtl"><div class="mf" data-meta="title.he" {ce} spellcheck="false">{markup.to_html(t.get("he", ""))}</div>'
@@ -123,7 +126,7 @@ def page(main, toc, title, doc_id, editable=True, siman=None, siman_title=""):
 <div id="regenbox" hidden><div class="rmsg"></div><div class="bar"><div id="rfill"></div></div></div>
 {main}
 {help_box}
-{AUTH_SCRIPTS}<script src="/static/app.js"></script></body></html>"""
+{AUTH_SCRIPTS}<script src="/static/editing-marks.js"></script><script src="/static/app.js"></script></body></html>"""
 
 
 VOL_LABELS = [("oc", "Orách Cháim"), ("yd", "Jore Deá"), ("eh", "Even Háezer"), ("cm", "Chosen Mispát")]
@@ -224,10 +227,15 @@ modes.forEach(m=>m.onclick=()=>{mode=m.dataset.mode;show()});
 search.oninput=filter;show();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});})();
 </script>"""
-    body = (f'<main class="home"><h1>Machon szerkesztő</h1>{recent_sec}'
+    marks = ('''<button id="marks-open" class="marks-open" type="button" hidden>✓ Szerkesztési térkép</button>
+<dialog id="marks-dialog" aria-labelledby="marks-title">
+<div class="marks-header"><div><h2 id="marks-title">Szerkesztési térkép</h2>
+<p>Az általad megjelölt széifek</p></div><button id="marks-close" type="button" aria-label="Bezárás">×</button></div>
+<p id="marks-status" role="status" aria-live="polite"></p><div id="marks-list"></div></dialog>''' if editable else "")
+    body = (f'<main class="home"><h1>Machon szerkesztő</h1>{marks}{recent_sec}'
             f'<h2>Kötet</h2><div class="vtabs">{tabs}</div><h2>Szimán</h2>{modes}{search}{grids}'
             f'{topics_html(toc, tile_state)}</main>')
-    return f"{_head('Machon')}<body{ro_attr}>{body}{AUTH_BAR}{AUTH_SCRIPTS}{script}</body></html>"
+    return f'{_head("Machon")}<body{ro_attr}>{body}{AUTH_BAR}{AUTH_SCRIPTS}<script src="/static/editing-marks.js"></script>{script}</body></html>'
 
 
 def generate_html(doc_id, vol, n, has_key):

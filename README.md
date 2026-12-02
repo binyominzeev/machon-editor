@@ -156,6 +156,21 @@ Minden szimánban egy széif jelölhető meg könyvjelzővel. A széif melletti 
 törölhető a jelölés; a felső sávban megjelenő könyvjelző gomb egy kattintással visszaugrik hozzá.
 A könyvjelző böngészőnként és felhasználónként, helyben tárolódik, és olvasó módban is használható.
 
+### Szerkesztési térkép
+
+Bejelentkezett szerkesztőként a széifek melletti ✓ gombbal külön megjelölheted az átnézett,
+szerkesztett széifeket; egy szimánban több is jelölhető. A gomb ismételt megnyomása eltávolítja
+a jelölést. A főoldali „Szerkesztési térkép” kötet és szimán szerint listázza őket, és közvetlenül
+a széifhez vezet. A jelölés kézi: nem automatikus szerkesztési napló, és nem azonos a könyvjelzővel.
+
+A jelölések a bejelentkezett felhasználóhoz kötve a szerveren, a dokumentumkönyvtárban lévő
+`.editing-marks.sqlite3` adatbázisban tárolódnak, így más eszközön is láthatók. Biztonsági mentéskor
+ezt az adatbázist is mentsd a szerver leállítása után, vagy az SQLite biztonsági mentési API-jával.
+A funkció csak bekapcsolt OIDC-hitelesítéssel érhető el. Offline a
+korábban betöltött lista és a helyi jelölések elérhetők; a változások kapcsolat esetén
+szinkronizálódnak, a hiba vagy várakozó mentés látható. Offline megnyitáshoz a céloldalnak is
+szerepelnie kell a böngésző gyorsítótárában.
+
 ## Import Scribusból
 
     python -m machon.sla_import cm-154-hu.sla docs/cm-154.json
