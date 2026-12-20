@@ -2,10 +2,71 @@ import json
 import os
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
+from urllib.parse import parse_qs
 from unittest.mock import patch
 
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+
 from machon import auth, server
+
+
+class PocketIdRequestTests(unittest.TestCase):
+    def test_token_and_refresh_requests_identify_application(self):
+        grants = [
+            {"grant_type": "authorization_code", "code": "code"},
+            {"grant_type": "refresh_token", "refresh_token": "refresh"},
+        ]
+        env = {"OIDC_ISSUER": "https://issuer.example", "OIDC_CLIENT_ID": "client",
+               "OIDC_CLIENT_SECRET": "secret"}
+        with patch.dict(os.environ, env), patch("urllib.request.urlopen") as urlopen:
+            response = urlopen.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b'{"access_token":"token"}'
+            for grant in grants:
+                status, body = auth.exchange(grant)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body), {"access_token": "token"})
+                request = urlopen.call_args.args[0]
+                self.assertEqual(request.full_url, "https://issuer.example/api/oidc/token")
+                self.assertEqual(request.get_header("User-agent"), auth.USER_AGENT)
+                form = parse_qs(request.data.decode())
+                for key, value in {**grant, "client_id": "client", "client_secret": "secret"}.items():
+                    self.assertEqual(form[key], [value])
+
+    def test_jwks_request_identifies_application_and_verifies_token(self):
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
+        jwk["kid"] = "test-key"
+        requests = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append((self.path, self.headers.get("User-Agent")))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"keys": [jwk]}).encode())
+
+            def log_message(self, format, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                issuer = f"http://127.0.0.1:{server.server_port}"
+                token = jwt.encode({"iss": issuer, "sub": "user", "exp": 4102444800},
+                                   private_key, algorithm="RS256", headers={"kid": "test-key"})
+                with patch.dict(os.environ, {"OIDC_ISSUER": issuer, "OIDC_AUDIENCE": ""}), \
+                        patch.dict(auth._jwks, {}, clear=True):
+                    self.assertEqual(auth.verify(token)["sub"], "user")
+                self.assertEqual(requests, [("/.well-known/jwks.json", auth.USER_AGENT)])
+            finally:
+                server.shutdown()
+                thread.join()
 
 
 class AuthenticatedPageTests(unittest.TestCase):

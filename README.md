@@ -84,7 +84,10 @@ Bejelentkezés nélkül a meglévő dokumentumok olvashatók. A refresh token a 
 megújul; sikertelen megújításnál kijelentkeztet.
 
 Hibakeresés: token cserénél 400 → a `redirect_uri` nem egyezik pontosan; nincs refresh token →
-a Pocket ID kliensnél engedélyezett-e az `offline_access`; naplók: a szerver stdout-ján `[auth] …`
+a Pocket ID kliensnél engedélyezett-e az `offline_access`. A 403 / Cloudflare 1010 azt jelzi,
+hogy a Cloudflare blokkolta a Pocket ID felé menő kérést: a szerver a token- és a JWKS-kérésnél
+`machon-editor/1.0` kliensazonosítót küld. Ha továbbra is blokkolva van, ellenőrizd a Pocket ID
+domain Cloudflare biztonsági eseményeit és szabályait. Naplók: a szerver stdout-ján `[auth] …`
 sorok (PM2 naplóba kerülnek).
 
 ## Nyitóképernyő és AI-előkészítés

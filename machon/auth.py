@@ -15,6 +15,7 @@ import jwt
 from flask import g, jsonify, request
 
 COOKIE = "machon_at"
+USER_AGENT = "machon-editor/1.0"
 ALGORITHMS = ["RS256", "RS384", "RS512", "PS256", "ES256", "EdDSA"]
 PUBLIC_PREFIXES = ("/static/", "/api/auth/")
 PUBLIC_PATHS = {"/sw.js", "/manifest.webmanifest", "/auth-config.js", "/auth-popup"}
@@ -48,7 +49,9 @@ def verify(token):
     try:
         client = _jwks.get(iss)
         if client is None:
-            client = _jwks[iss] = jwt.PyJWKClient(f"{iss}/.well-known/jwks.json", cache_keys=True)
+            client = _jwks[iss] = jwt.PyJWKClient(
+                f"{iss}/.well-known/jwks.json", cache_keys=True, headers={"User-Agent": USER_AGENT}
+            )
         key = client.get_signing_key_from_jwt(token).key
         audience = os.environ.get("OIDC_AUDIENCE") or None
         claims = jwt.decode(
@@ -73,7 +76,8 @@ def exchange(grant):
         return 503, json.dumps({"error": "OIDC server configuration is incomplete"})
     data = urllib.parse.urlencode({"client_id": cid, "client_secret": secret, **grant}).encode()
     req = urllib.request.Request(f"{issuer()}/api/oidc/token", data=data,
-                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
+                                 headers={"Content-Type": "application/x-www-form-urlencoded",
+                                          "User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.status, r.read().decode("utf8")
